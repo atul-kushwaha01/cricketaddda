@@ -1,0 +1,284 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ───────────────────────────────────────────────────────────
+
+enum Role {
+  ADMIN
+  PLAYER
+}
+
+enum TournamentFormat {
+  T20
+  ODI
+  TEST
+  CUSTOM
+}
+
+enum TournamentStatus {
+  UPCOMING
+  ONGOING
+  COMPLETED
+}
+
+enum PlayerRole {
+  BATSMAN
+  BOWLER
+  ALL_ROUNDER
+  WICKET_KEEPER
+}
+
+enum MatchType {
+  LEAGUE
+  QUARTER_FINAL
+  SEMI_FINAL
+  FINAL
+}
+
+enum MatchStatus {
+  SCHEDULED
+  LIVE
+  COMPLETED
+  ABANDONED
+}
+
+enum ExtrasType {
+  WIDE
+  NO_BALL
+  BYE
+  LEG_BYE
+  PENALTY
+}
+
+enum WicketType {
+  BOWLED
+  CAUGHT
+  LBW
+  RUN_OUT
+  STUMPED
+  HIT_WICKET
+  RETIRED_HURT
+  TIMED_OUT
+  OBSTRUCTING
+}
+
+enum TossDecision {
+  BAT
+  BOWL
+}
+
+// ─── Models ──────────────────────────────────────────────────────────
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      Role     @default(PLAYER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tournaments   Tournament[]
+  playerProfile PlayerProfile?
+
+  @@map("users")
+}
+
+model PlayerProfile {
+  id          String      @id @default(uuid())
+  uid         String      @unique @default(cuid())
+  name        String
+  photoUrl    String?
+  dateOfBirth DateTime?
+  city        String?
+  jerseyNo    Int?
+  role        PlayerRole?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id])
+
+  teamId String?
+  team   Team?   @relation(fields: [teamId], references: [id])
+
+  stats PlayerStats?
+
+  @@index([uid])
+  @@map("player_profiles")
+}
+
+model PlayerStats {
+  id String @id @default(uuid())
+
+  // ── Batting ──
+  matchesPlayed Int    @default(0)
+  innings       Int    @default(0)
+  totalRuns     Int    @default(0)
+  highScore     Int    @default(0)
+  battingAvg    Float  @default(0)
+  strikeRate    Float  @default(0)
+  fifties       Int    @default(0)
+  hundreds      Int    @default(0)
+  fours         Int    @default(0)
+  sixes         Int    @default(0)
+
+  // ── Bowling ──
+  wickets       Int    @default(0)
+  ballsBowled   Int    @default(0)
+  runsConceded  Int    @default(0)
+  bowlingAvg    Float  @default(0)
+  economyRate   Float  @default(0)
+  bestBowling   String @default("0/0")
+  fiveWickets   Int    @default(0)
+
+  // ── Fielding ──
+  catches  Int @default(0)
+  runOuts  Int @default(0)
+  stumpings Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profileId String        @unique
+  profile   PlayerProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@map("player_stats")
+}
+
+model Tournament {
+  id        String           @id @default(cuid())
+  name      String
+  format    TournamentFormat
+  overs     Int
+  startDate DateTime
+  endDate   DateTime
+  venue     String
+  status    TournamentStatus @default(UPCOMING)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  createdById String
+  createdBy   User   @relation(fields: [createdById], references: [id])
+
+  teams   Team[]
+  matches Match[]
+
+  @@map("tournaments")
+}
+
+model Team {
+  id      String  @id @default(cuid())
+  name    String
+  logoUrl String?
+  city    String
+
+  tournamentId String
+  tournament   Tournament @relation(fields: [tournamentId], references: [id])
+
+  players        Player[]
+  playerProfiles PlayerProfile[]
+  matchesAsTeamA Match[]  @relation("TeamA")
+  matchesAsTeamB Match[]  @relation("TeamB")
+  battingInnings Inning[] @relation("BattingTeam")
+  bowlingInnings Inning[] @relation("BowlingTeam")
+
+  @@map("teams")
+}
+
+model Player {
+  id       String     @id @default(cuid())
+  name     String
+  photoUrl String?
+  role     PlayerRole
+  jerseyNo Int
+
+  teamId String
+  team   Team   @relation(fields: [teamId], references: [id])
+
+  ballsAsBatsman BallEvent[] @relation("Batsman")
+  ballsAsBowler  BallEvent[] @relation("Bowler")
+  ballsAsFielder BallEvent[] @relation("Fielder")
+
+  @@map("players")
+}
+
+model Match {
+  id           String       @id @default(cuid())
+  date         DateTime
+  venue        String
+  matchType    MatchType    @default(LEAGUE)
+  status       MatchStatus  @default(SCHEDULED)
+  tossWinner   String?
+  tossDecision TossDecision?
+  result       String?
+  motm         String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  tournamentId String
+  tournament   Tournament @relation(fields: [tournamentId], references: [id])
+
+  teamAId String
+  teamA   Team   @relation("TeamA", fields: [teamAId], references: [id])
+
+  teamBId String
+  teamB   Team   @relation("TeamB", fields: [teamBId], references: [id])
+
+  innings Inning[]
+
+  @@map("matches")
+}
+
+model Inning {
+  id           String @id @default(cuid())
+  inningNumber Int
+  totalRuns    Int    @default(0)
+  totalWickets Int    @default(0)
+  totalOvers   Float  @default(0)
+
+  matchId String
+  match   Match  @relation(fields: [matchId], references: [id])
+
+  battingTeamId String
+  battingTeam   Team   @relation("BattingTeam", fields: [battingTeamId], references: [id])
+
+  bowlingTeamId String
+  bowlingTeam   Team   @relation("BowlingTeam", fields: [bowlingTeamId], references: [id])
+
+  ballEvents BallEvent[]
+
+  @@map("innings")
+}
+
+model BallEvent {
+  id         String      @id @default(cuid())
+  overNumber Int
+  ballNumber Int
+  runsScored Int         @default(0)
+  extrasType ExtrasType?
+  extrasRuns Int         @default(0)
+  isWicket   Boolean     @default(false)
+  wicketType WicketType?
+  timestamp  DateTime    @default(now())
+
+  inningId String
+  inning   Inning @relation(fields: [inningId], references: [id])
+
+  batsmanId String
+  batsman   Player @relation("Batsman", fields: [batsmanId], references: [id])
+
+  bowlerId String
+  bowler   Player @relation("Bowler", fields: [bowlerId], references: [id])
+
+  fielderId String?
+  fielder   Player? @relation("Fielder", fields: [fielderId], references: [id])
+
+  @@map("ball_events")
+}
