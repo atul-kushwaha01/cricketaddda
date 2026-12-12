@@ -42,7 +42,7 @@ export const register = async (
       return;
     }
 
-    const { name, email, password, role } = parsed.data;
+    const { name, email, password } = parsed.data;
 
     // Check if user already exists
     const existingUser = await prisma.user.findUnique({ where: { email } });
@@ -53,7 +53,7 @@ export const register = async (
     // Hash password and create user
     const hashedPassword = await bcrypt.hash(password, SALT_ROUNDS);
     const user = await prisma.user.create({
-      data: { name, email, password: hashedPassword, role },
+      data: { name, email, password: hashedPassword, role: "PLAYER" },
     });
 
     // Auto-create player profile for PLAYER role
