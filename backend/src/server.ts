@@ -22,17 +22,38 @@ dotenv.config();
 const app = express();
 const server = http.createServer(app);
 
+// CLIENT_URL accepts a comma-separated allowlist of exact trusted frontend origins.
+const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:3001")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+const corsOrigin: cors.CorsOptions["origin"] = (origin, callback) => {
+  if (!origin || allowedOrigins.includes(origin)) {
+    callback(null, true);
+    return;
+  }
+  callback(new Error("Origin is not allowed by CORS"));
+};
+
+const corsOptions: cors.CorsOptions = {
+  origin: corsOrigin,
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+};
+
 // ─── Socket.IO Setup ────────────────────────────────────────────────
 const io = new SocketIOServer(server, {
   cors: {
-    origin: process.env.CLIENT_URL || "*",
+    origin: corsOrigin,
+    credentials: true,
     methods: ["GET", "POST"],
   },
 });
 
 // ─── Middleware ──────────────────────────────────────────────────────
 app.use(helmet());
-app.use(cors());
+app.use(cors(corsOptions));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
