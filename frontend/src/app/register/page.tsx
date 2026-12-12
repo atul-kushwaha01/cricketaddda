@@ -19,13 +19,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import api from "@/lib/api";
 import { registerSchema, type RegisterFormValues } from "@/lib/validations";
 
@@ -36,17 +29,10 @@ export default function RegisterPage() {
   const {
     register,
     handleSubmit,
-    setValue,
-    watch,
     formState: { errors },
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
-    defaultValues: {
-      role: "PLAYER",
-    },
   });
-
-  const selectedRole = watch("role");
 
   const onSubmit = async (values: RegisterFormValues) => {
     setSubmitting(true);
@@ -55,7 +41,6 @@ export default function RegisterPage() {
         name: values.name,
         email: values.email,
         password: values.password,
-        role: values.role,
       });
 
       const signInResult = await signIn("credentials", {
@@ -71,7 +56,7 @@ export default function RegisterPage() {
       }
 
       toast.success("Account created successfully!");
-      router.push(values.role === "PLAYER" ? "/players/profile/setup" : "/");
+      router.push("/players/profile/setup");
       router.refresh();
     } catch (err: unknown) {
       const message =
@@ -98,7 +83,7 @@ export default function RegisterPage() {
           </Link>
           <CardTitle className="text-2xl">Create your account</CardTitle>
           <CardDescription>
-            Join as a Tournament Admin or Player
+            Create your player account
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -121,27 +106,6 @@ export default function RegisterPage() {
               />
               {errors.email && (
                 <p className="text-xs text-destructive">{errors.email.message}</p>
-              )}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Role</Label>
-              <Select
-                value={selectedRole}
-                onValueChange={(v) => {
-                  if (v === "ADMIN" || v === "PLAYER") setValue("role", v);
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select role" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="PLAYER">Player — Track career &amp; join teams</SelectItem>
-                  <SelectItem value="ADMIN">Admin — Create tournaments &amp; score</SelectItem>
-                </SelectContent>
-              </Select>
-              {errors.role && (
-                <p className="text-xs text-destructive">{errors.role.message}</p>
               )}
             </div>
 
