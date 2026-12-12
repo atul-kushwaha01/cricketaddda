@@ -41,7 +41,7 @@ describe("Auth Controller", () => {
         name: "Virat Kohli",
         email: "virat@test.com",
         password: "password123",
-        role: "ADMIN",
+        role: "ADMIN", // Untrusted public input must not grant privileges.
       };
 
       const createdUser = {
@@ -49,7 +49,7 @@ describe("Auth Controller", () => {
         name: "Virat Kohli",
         email: "virat@test.com",
         password: "$2a$12$hashedpwd",
-        role: "ADMIN" as const,
+        role: "PLAYER" as const,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -71,7 +71,7 @@ describe("Auth Controller", () => {
               id: "user-1",
               name: "Virat Kohli",
               email: "virat@test.com",
-              role: "ADMIN",
+              role: "PLAYER",
             }),
             token: expect.any(String),
           }),
@@ -137,7 +137,7 @@ describe("Auth Controller", () => {
       );
     });
 
-    it("should default role to PLAYER when not provided", async () => {
+    it("should always create a PLAYER when ADMIN is requested", async () => {
       const userData = {
         name: "Test User",
         email: "viewer@test.com",
