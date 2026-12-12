@@ -13,12 +13,6 @@ export const registerSchema = z.object({
   password: z
     .string({ message: "Password is required" })
     .min(8, "Password must be at least 8 characters"),
-  role: z
-    .enum(["ADMIN", "PLAYER"], {
-      message: "Role must be ADMIN or PLAYER",
-    })
-    .optional()
-    .default("PLAYER"),
 });
 
 /**
