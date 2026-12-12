@@ -18,12 +18,11 @@ describe("Validation Schemas", () => {
         name: "Virat Kohli",
         email: "virat@test.com",
         password: "password123",
-        role: "ADMIN",
       });
       expect(result.success).toBe(true);
     });
 
-    it("should default role to PLAYER", () => {
+    it("should not include a role from public registration input", () => {
       const result = registerSchema.safeParse({
         name: "Test User",
         email: "test@test.com",
@@ -31,7 +30,7 @@ describe("Validation Schemas", () => {
       });
       expect(result.success).toBe(true);
       if (result.success) {
-        expect(result.data.role).toBe("PLAYER");
+        expect(result.data).not.toHaveProperty("role");
       }
     });
 
@@ -62,26 +61,15 @@ describe("Validation Schemas", () => {
       expect(result.success).toBe(false);
     });
 
-    it("should reject invalid role", () => {
+    it("should strip a client-supplied ADMIN role", () => {
       const result = registerSchema.safeParse({
         name: "Valid Name",
         email: "valid@test.com",
         password: "password123",
-        role: "SUPER_ADMIN",
+        role: "ADMIN",
       });
-      expect(result.success).toBe(false);
-    });
-
-    it("should accept all valid roles", () => {
-      for (const role of ["ADMIN", "PLAYER"]) {
-        const result = registerSchema.safeParse({
-          name: "Test",
-          email: "test@test.com",
-          password: "password123",
-          role,
-        });
-        expect(result.success).toBe(true);
-      }
+      expect(result.success).toBe(true);
+      if (result.success) expect(result.data).not.toHaveProperty("role");
     });
   });
 
