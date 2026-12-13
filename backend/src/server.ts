@@ -16,25 +16,36 @@ import scoringRoutes from "./routes/scoring.routes";
 import analyticsRoutes from "./routes/analytics.routes";
 import playerProfileRoutes from "./routes/playerProfile.routes";
 
-// Load environment variables
+// Load environment variables before reading runtime configuration.
 dotenv.config();
 
 const app = express();
 const server = http.createServer(app);
 
+// CLIENT_URL accepts a comma-separated list of exact frontend origins.
+// In production, an unset CLIENT_URL intentionally disables browser CORS.
+const configuredOrigins = process.env.CLIENT_URL
+  ? process.env.CLIENT_URL.split(",").map((origin) => origin.trim()).filter(Boolean)
+  : process.env.NODE_ENV === "production"
+    ? []
+    : ["http://localhost:3001"];
+
+const corsOrigin = configuredOrigins.length > 0 ? configuredOrigins : false;
+
 // ─── Socket.IO Setup ────────────────────────────────────────────────
 const io = new SocketIOServer(server, {
   cors: {
-    origin: process.env.CLIENT_URL || "*",
+    origin: corsOrigin,
     methods: ["GET", "POST"],
   },
 });
 
 // ─── Middleware ──────────────────────────────────────────────────────
+app.disable("x-powered-by");
 app.use(helmet());
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(cors({ origin: corsOrigin, methods: ["GET", "POST", "PUT", "PATCH", "DELETE"] }));
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
 // ─── Health Check ───────────────────────────────────────────────────
 app.get("/health", (_req, res) => {
