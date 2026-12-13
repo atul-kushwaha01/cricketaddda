@@ -7,11 +7,11 @@ async function main() {
 
   // Find the admin user
   const adminUser = await prisma.user.findUnique({
-    where: { email: "atul2004up@gmail.com" },
+    where: { email: process.env.ADMIN_EMAIL || "" },
   });
 
   if (!adminUser) {
-    console.error("❌ User atul2004up@gmail.com not found. Register first, then run seed.");
+    console.error("❌ ADMIN_EMAIL user not found. Set ADMIN_EMAIL to an existing administrator account before seeding.");
     process.exit(1);
   }
 
