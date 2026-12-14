@@ -23,7 +23,8 @@ const generateToken = (payload: JwtPayload): string => {
 
 /**
  * POST /api/auth/register
- * Register a new user account.
+ * Register a new PLAYER account. Privileged roles are never accepted
+ * from public registration input.
  */
 export const register = async (
   req: AuthRequest,
@@ -31,7 +32,6 @@ export const register = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    // Validate input
     const parsed = registerSchema.safeParse(req.body);
     if (!parsed.success) {
       const errors = parsed.error.issues.map((e) => ({
@@ -42,24 +42,19 @@ export const register = async (
       return;
     }
 
-    const { name, email, password, role } = parsed.data;
+    const { name, email, password } = parsed.data;
 
-    // Check if user already exists
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
       throw new ApiError(409, "A user with this email already exists.");
     }
 
-    // Hash password and create user
     const hashedPassword = await bcrypt.hash(password, SALT_ROUNDS);
     const user = await prisma.user.create({
-      data: { name, email, password: hashedPassword, role },
+      data: { name, email, password: hashedPassword, role: "PLAYER" },
     });
 
-    // Auto-create player profile for PLAYER role
     const playerProfile = await ensurePlayerProfile(user);
-
-    // Generate token
     const token = generateToken({ userId: user.id, role: user.role });
 
     res.status(201).json({
@@ -92,7 +87,6 @@ export const login = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    // Validate input
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) {
       const errors = parsed.error.issues.map((e) => ({
@@ -104,23 +98,17 @@ export const login = async (
     }
 
     const { email, password } = parsed.data;
-
-    // Find user by email
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user) {
       throw new ApiError(401, "Invalid email or password.");
     }
 
-    // Compare password
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       throw new ApiError(401, "Invalid email or password.");
     }
 
-    // Auto-create player profile for PLAYER role (if not exists)
     const playerProfile = await ensurePlayerProfile(user);
-
-    // Generate token
     const token = generateToken({ userId: user.id, role: user.role });
 
     res.status(200).json({

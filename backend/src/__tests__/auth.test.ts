@@ -33,23 +33,21 @@ describe("Auth Controller", () => {
     jest.clearAllMocks();
   });
 
-  // ─── Register ──────────────────────────────────────────────────────
-
   describe("POST /api/auth/register", () => {
-    it("should register a new user successfully", async () => {
+    it("always creates a PLAYER account even if a client submits role ADMIN", async () => {
       const userData = {
-        name: "Virat Kohli",
-        email: "virat@test.com",
+        name: "Test User",
+        email: "signup@test.com",
         password: "password123",
         role: "ADMIN",
       };
 
       const createdUser = {
         id: "user-1",
-        name: "Virat Kohli",
-        email: "virat@test.com",
+        name: "Test User",
+        email: "signup@test.com",
         password: "$2a$12$hashedpwd",
-        role: "ADMIN" as const,
+        role: "PLAYER" as const,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -58,21 +56,19 @@ describe("Auth Controller", () => {
       prismaMock.user.create.mockResolvedValue(createdUser);
 
       const { req, res, next } = mockReqResNext({ body: userData });
-
       await register(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(201);
+      expect(prismaMock.user.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ role: "PLAYER" }),
+        })
+      );
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({
           success: true,
-          message: "User registered successfully",
           data: expect.objectContaining({
-            user: expect.objectContaining({
-              id: "user-1",
-              name: "Virat Kohli",
-              email: "virat@test.com",
-              role: "ADMIN",
-            }),
+            user: expect.objectContaining({ role: "PLAYER" }),
             token: expect.any(String),
           }),
         })
@@ -110,7 +106,7 @@ describe("Auth Controller", () => {
       const existingUser = {
         id: "user-1",
         name: "Existing",
-        email: "virat@test.com",
+        email: "signup@test.com",
         password: "hash",
         role: "PLAYER" as const,
         createdAt: new Date(),
@@ -121,8 +117,8 @@ describe("Auth Controller", () => {
 
       const { req, res, next } = mockReqResNext({
         body: {
-          name: "Virat Kohli",
-          email: "virat@test.com",
+          name: "Test User",
+          email: "signup@test.com",
           password: "password123",
         },
       });
@@ -137,13 +133,7 @@ describe("Auth Controller", () => {
       );
     });
 
-    it("should default role to PLAYER when not provided", async () => {
-      const userData = {
-        name: "Test User",
-        email: "viewer@test.com",
-        password: "password123",
-      };
-
+    it("should default public registrations to PLAYER", async () => {
       const createdUser = {
         id: "user-2",
         name: "Test User",
@@ -157,30 +147,28 @@ describe("Auth Controller", () => {
       prismaMock.user.findUnique.mockResolvedValue(null);
       prismaMock.user.create.mockResolvedValue(createdUser);
 
-      const { req, res, next } = mockReqResNext({ body: userData });
+      const { req, res, next } = mockReqResNext({
+        body: { name: "Test User", email: "viewer@test.com", password: "password123" },
+      });
 
       await register(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(201);
       expect(prismaMock.user.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({
-            role: "PLAYER",
-          }),
+          data: expect.objectContaining({ role: "PLAYER" }),
         })
       );
     });
   });
-
-  // ─── Login ─────────────────────────────────────────────────────────
 
   describe("POST /api/auth/login", () => {
     it("should login successfully with correct credentials", async () => {
       const hashedPassword = await bcrypt.hash("password123", 12);
       const user = {
         id: "user-1",
-        name: "Virat Kohli",
-        email: "virat@test.com",
+        name: "Test User",
+        email: "signup@test.com",
         password: hashedPassword,
         role: "ADMIN" as const,
         createdAt: new Date(),
@@ -190,7 +178,7 @@ describe("Auth Controller", () => {
       prismaMock.user.findUnique.mockResolvedValue(user);
 
       const { req, res, next } = mockReqResNext({
-        body: { email: "virat@test.com", password: "password123" },
+        body: { email: "signup@test.com", password: "password123" },
       });
 
       await login(req, res, next);
@@ -228,8 +216,8 @@ describe("Auth Controller", () => {
     it("should return 401 for wrong password", async () => {
       const user = {
         id: "user-1",
-        name: "Virat",
-        email: "virat@test.com",
+        name: "Test User",
+        email: "signup@test.com",
         password: await bcrypt.hash("correctpassword", 12),
         role: "ADMIN" as const,
         createdAt: new Date(),
@@ -239,7 +227,7 @@ describe("Auth Controller", () => {
       prismaMock.user.findUnique.mockResolvedValue(user);
 
       const { req, res, next } = mockReqResNext({
-        body: { email: "virat@test.com", password: "wrongpassword" },
+        body: { email: "signup@test.com", password: "wrongpassword" },
       });
 
       await login(req, res, next);
@@ -262,14 +250,12 @@ describe("Auth Controller", () => {
     });
   });
 
-  // ─── Me ────────────────────────────────────────────────────────────
-
   describe("GET /api/auth/me", () => {
     it("should return authenticated user profile", async () => {
       const user = {
         id: "user-1",
-        name: "Virat Kohli",
-        email: "virat@test.com",
+        name: "Test User",
+        email: "signup@test.com",
         role: "ADMIN" as const,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -296,13 +282,9 @@ describe("Auth Controller", () => {
 
     it("should return 401 when no user is attached to request", async () => {
       const { req, res, next } = mockReqResNext({});
-
       await me(req, res, next);
-
       expect(next).toHaveBeenCalledWith(
-        expect.objectContaining({
-          statusCode: 401,
-        })
+        expect.objectContaining({ statusCode: 401 })
       );
     });
 
@@ -316,14 +298,10 @@ describe("Auth Controller", () => {
       await me(req, res, next);
 
       expect(next).toHaveBeenCalledWith(
-        expect.objectContaining({
-          statusCode: 404,
-        })
+        expect.objectContaining({ statusCode: 404 })
       );
     });
   });
-
-  // ─── Logout ────────────────────────────────────────────────────────
 
   describe("POST /api/auth/logout", () => {
     it("should return success message", async () => {
@@ -342,8 +320,6 @@ describe("Auth Controller", () => {
       );
     });
   });
-
-  // ─── JWT Token Verification ────────────────────────────────────────
 
   describe("JWT Token Generation & Verification", () => {
     it("should generate a valid JWT token on successful register", async () => {
@@ -365,7 +341,6 @@ describe("Auth Controller", () => {
           name: "JWT Test",
           email: "jwt@test.com",
           password: "password123",
-          role: "PLAYER",
         },
       });
 
@@ -373,9 +348,8 @@ describe("Auth Controller", () => {
 
       const jsonCall = (res.json as jest.Mock).mock.calls[0][0];
       const token = jsonCall.data.token;
-
-      // Verify the token
       const decoded = jwt.verify(token, process.env.JWT_SECRET!) as any;
+
       expect(decoded.userId).toBe("user-jwt-test");
       expect(decoded.role).toBe("PLAYER");
     });

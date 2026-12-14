@@ -1,7 +1,9 @@
 import { z } from "zod";
 
 /**
- * Validation schema for user registration.
+ * Public registration deliberately does not accept a role.
+ * Every self-service account is created as PLAYER; ADMIN access must be
+ * provisioned through a trusted administrative process.
  */
 export const registerSchema = z.object({
   name: z
@@ -13,12 +15,6 @@ export const registerSchema = z.object({
   password: z
     .string({ message: "Password is required" })
     .min(8, "Password must be at least 8 characters"),
-  role: z
-    .enum(["ADMIN", "PLAYER"], {
-      message: "Role must be ADMIN or PLAYER",
-    })
-    .optional()
-    .default("PLAYER"),
 });
 
 /**
